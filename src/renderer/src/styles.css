@@ -214,8 +214,9 @@ button {
 
 /* Contribution heatmap (replaces the old new-note button) */
 .heatmap-card {
-  /* No card chrome: the heatmap sits directly on the sidebar surface. */
-  padding: 2px 10px 0;
+  /* No card chrome: the heatmap sits directly on the sidebar surface.
+     和日历一样左右不留内边距，统计三格与热力图都贴齐下方导航药丸的左右边界。 */
+  padding: 2px 0 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -490,19 +491,9 @@ button {
   scrollbar-width: none;
 }
 .feed-scroll::-webkit-scrollbar { width: 0; height: 0; }
-/* Floating "back to top" pill, bottom-right of the content column. */
-.to-top {
-  position: absolute; right: 26px; bottom: 22px; z-index: 20;
-  width: 38px; height: 38px; border-radius: 50%;
-  display: grid; place-items: center;
-  border: 1px solid var(--border-soft);
-  background: var(--surface); color: var(--accent);
-  box-shadow: var(--shadow-float); cursor: pointer;
-  opacity: 0; transform: translateY(6px); pointer-events: none;
-  transition: opacity 0.18s ease, transform 0.18s ease, background 0.15s ease;
-}
-.to-top.show { opacity: 1; transform: none; pointer-events: auto; }
-.to-top:hover { background: var(--tint-hover); }
+/* 「回到顶部」站在工具栏里：占位固定，靠透明度显隐，切换时不会把搜索框挤来挤去。 */
+.to-top { opacity: 0; pointer-events: none; transition: opacity 0.18s ease, background 0.15s ease; }
+.to-top.show { opacity: 1; pointer-events: auto; }
 .feed-inner { width: 100%; max-width: var(--feed-w); margin: 0 auto; }
 .feed-section-label {
   font-size: calc(11px * var(--font-scale, 1)); font-weight: 500; letter-spacing: 0.5px;
@@ -972,7 +963,10 @@ button {
   vertical-align: top;
 }
 .markdown hr { border: 0; border-top: 1px solid var(--border); margin: 0.8em 0; }
-.markdown input[type='checkbox'] { margin-right: 0.4em; }
+.markdown input[type='checkbox'] { margin-right: 0.4em; cursor: pointer; accent-color: var(--accent); }
+/* 任务清单：勾选框就是项目符号，不再额外画一个圆点。 */
+.markdown li.md-task { list-style: none; }
+.markdown li.md-task-done { color: var(--faint); }
 
 /* Inline tags inside note bodies: keep them in the text flow, no extra margins. */
 .md-tag {
@@ -1220,14 +1214,15 @@ button {
 
 /* Sidebar calendar card (alternative to the contribution heatmap) */
 .calendar-card {
-  /* No card chrome: the calendar sits directly on the sidebar surface. */
+  /* No card chrome: the calendar sits directly on the sidebar surface.
+     左右不留内边距，7 列网格和下面的导航药丸同宽；标题行自己缩进 10px 对齐「视图 / 标签」。 */
   background: transparent;
   border: 0;
   border-radius: 0;
-  padding: 2px 10px 2px;
+  padding: 2px 0 2px;
   margin-bottom: 10px;
 }
-.calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding: 0 10px; }
 .calendar-title { font-size: calc(13px * var(--font-scale, 1)); font-weight: 600; color: var(--ink); }
 .calendar-nav { display: flex; gap: 2px; }
 .calendar-nav button {

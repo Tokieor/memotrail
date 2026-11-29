@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AppConfig, Memo, MemoState, MemoView, TagColorKey, TagMetaMap, User } from '@shared/types'
 import { Composer } from '../components/Composer'
 import { MemoCard } from '../components/MemoCard'
@@ -101,6 +101,9 @@ export function Timeline({ config, user, onSignOut, onConfigChange }: Props): JS
   /** 这批 memos 是按哪套筛选条件取回来的，见 filterSignature()。 */
   const loadedFilter = useRef('')
   const [showToTop, setShowToTop] = useState(false)
+  /** 打开笔记 / 设置时列表会被整个卸载（换了一棵子树），位置得自己记着。 */
+  const feedScrollTop = useRef(0)
+  const restoreScroll = useRef(false)
 
   // 官方 Saved Views：列表存在服务端，当前选中的视图只是本地 UI 状态。
   const [views, setViews] = useState<MemoView[]>([])
@@ -182,6 +185,24 @@ export function Timeline({ config, user, onSignOut, onConfigChange }: Props): JS
   function scrollToTop(): void {
     feedRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
   }
+
+  /** 进编辑器 / 设置前先记住列表滚到哪了。 */
+  function rememberFeedScroll(): void {
+    if (!feedRef.current) return
+    feedScrollTop.current = feedRef.current.scrollTop
+    restoreScroll.current = true
+  }
+
+  // 回到列表：DOM 一挂上就把位置写回去（layout 阶段，不会先闪一下顶部）。
+  useLayoutEffect(() => {
+    if (view !== 'feed' || editing) return
+    if (!restoreScroll.current) return
+    restoreScroll.current = false
+    const el = feedRef.current
+    if (!el) return
+    el.scrollTop = feedScrollTop.current
+    setShowToTop(feedScrollTop.current > 320)
+  }, [view, editing])
 
   // Writes from the quick-capture window (and any other window) reload the timeline.
   useEffect(() => window.api.memos.onChange(() => void load(true, { silent: true })), [load])
@@ -463,7 +484,7 @@ export function Timeline({ config, user, onSignOut, onConfigChange }: Props): JS
         onChanged={replace}
         onDeleted={remove}
         onArchive={(next) => { void setMemoState(memo, next ? 'ARCHIVED' : 'NORMAL') }}
-        onEdit={(m) => { setOpenMenu(null); setEditing(m) }}
+        onEdit={(m) => { rememberFeedScroll(); setOpenMenu(null); setEditing(m) }}
         onSelectTag={selectTag}
       />
     )
@@ -493,7 +514,7 @@ export function Timeline({ config, user, onSignOut, onConfigChange }: Props): JS
         onToggleTagPin={toggleTagPin}
         activeDay={day}
         onSelectDay={selectDay}
-        onOpenSettings={() => { setEditing(null); setView('settings') }}
+        onOpenSettings={() => { rememberFeedScroll(); setEditing(null); setView('settings') }}
       />
 
       <div className="main-area">
@@ -614,6 +635,17 @@ export function Timeline({ config, user, onSignOut, onConfigChange }: Props): JS
                   <ListViewIcon size={18} />
                 </button>
               </div>
+              {/* 回到顶部放进工具栏：原来浮在正文右下角，正好压住卡片的「更多」按钮。 */}
+              <button
+                className={`ghost-btn to-top${showToTop ? ' show' : ''}`}
+                onClick={scrollToTop}
+                title="回到顶部"
+                aria-label="回到顶部"
+                aria-hidden={!showToTop}
+                tabIndex={showToTop ? 0 : -1}
+              >
+                <ArrowUpIcon size={18} />
+              </button>
             </header>
 
             <div className="feed-scroll" ref={feedRef} onScroll={onFeedScroll}>
@@ -670,16 +702,6 @@ export function Timeline({ config, user, onSignOut, onConfigChange }: Props): JS
                 )}
               </div>
             </div>
-
-            <button
-              className={`to-top${showToTop ? ' show' : ''}`}
-              onClick={scrollToTop}
-              title="回到顶部"
-              aria-label="回到顶部"
-              tabIndex={showToTop ? 0 : -1}
-            >
-              <ArrowUpIcon size={18} />
-            </button>
           </>
         )}
       </div>
