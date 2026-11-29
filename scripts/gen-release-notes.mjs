@@ -20,9 +20,12 @@ function git(args) {
 const tag = process.argv[2] || process.env['GITHUB_REF_NAME']
 if (!tag) throw new Error('缺少 tag 参数（例：node scripts/gen-release-notes.mjs v0.2.0）')
 
-// 往上找最近的祖先 tag；首个版本则用根提交作为起点
-const previous = git(['describe', '--tags', '--abbrev=0', `${tag}^`])
-const range = previous ? `${previous}..${tag}` : tag
+// 往上找最近的祖先 tag；首个版本则用根提交作为起点。
+// tag 尚未创建（本地预览）时回退到 HEAD，否则 `v1.2.3^` 会解析失败被误判成首个版本。
+const hasTag = git(['rev-parse', '--verify', `refs/tags/${tag}`]) !== null
+const endRef = hasTag ? tag : 'HEAD'
+const previous = git(['describe', '--tags', '--abbrev=0', `${endRef}^`])
+const range = previous ? `${previous}..${endRef}` : endRef
 const subjects = (git(['log', '--format=%s', range]) || '').split('\n').filter(Boolean)
 
 // 前缀 -> 展示分组
