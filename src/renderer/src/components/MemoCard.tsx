@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Memo } from '@shared/types'
-import { relativeTime, renderMarkdown } from '../lib/markdown'
+import { relativeTime, renderMarkdown, toggleTaskInMarkdown } from '../lib/markdown'
 import { defaultTagColor, tagColorVar } from '../lib/tags'
 import { CloseIcon, MoreIcon } from './Icons'
 
@@ -160,7 +160,10 @@ export function MemoCard({
   const [inListMode, setInListMode] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const body = useRef<HTMLDivElement>(null)
-  const html = useMemo(() => renderMarkdown(memo.content, tagColors), [memo.content, tagColors])
+  const html = useMemo(
+    () => renderMarkdown(memo.content, tagColors, { interactiveTasks: true }),
+    [memo.content, tagColors]
+  )
 
   // 长笔记折叠：测量正文自然高度是否超过 4 行，只在超出时显示「展开」。
   useLayoutEffect(() => {
@@ -265,6 +268,14 @@ export function MemoCard({
   }
 
   function openLink(event: React.MouseEvent): void {
+    // 待办清单：勾选框是真的能点的，直接改写正文里的 [ ] / [x] 并存回服务端。
+    const box = (event.target as HTMLElement).closest('input[type="checkbox"]') as HTMLInputElement | null
+    if (box) {
+      event.preventDefault()
+      event.stopPropagation()
+      void toggleTaskBox(box)
+      return
+    }
     const tagEl = (event.target as HTMLElement).closest('.md-tag') as HTMLElement | null
     if (tagEl?.dataset['tag']) {
       event.preventDefault()
@@ -367,5 +378,17 @@ export function MemoCard({
 
   async function togglePin(): Promise<void> {
     await run(() => window.api.memos.update(memo.name, { pinned: !memo.pinned }))
+  }
+
+  /** 点勾选框：不改 busy 态，卡片不该为一次打勾变灰闪一下。 */
+  async function toggleTaskBox(box: HTMLInputElement): Promise<void> {
+    const index = Number(box.dataset['taskIndex'] ?? '-1')
+    if (!Number.isInteger(index) || index < 0) return
+    const next = toggleTaskInMarkdown(memo.content, index)
+    if (!next || next === memo.content) return
+    setError('')
+    const result = await window.api.memos.update(memo.name, { content: next })
+    if (result.success && result.data) onChanged(result.data)
+    else if (!result.success) setError(result.error ?? '更新待办失败')
   }
 }
